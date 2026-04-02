@@ -1,0 +1,636 @@
+{% extends "base.html" %}
+
+{% block title %}Prediction | Electric Bill Estimation System{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .live-meter-card {
+        position: relative;
+        overflow: hidden;
+        --meter-progress: {{ meter_state.prediction_ratio }};
+        --meter-accent: #f0a64c;
+        --meter-accent-soft: #ffd79b;
+        --meter-glow: rgba(240, 166, 76, 0.24);
+    }
+
+    .live-meter-card[data-state="efficient"] {
+        --meter-accent: #49be8d;
+        --meter-accent-soft: #9ce0c2;
+        --meter-glow: rgba(73, 190, 141, 0.24);
+    }
+
+    .live-meter-card[data-state="balanced"] {
+        --meter-accent: #f0a64c;
+        --meter-accent-soft: #ffd79b;
+        --meter-glow: rgba(240, 166, 76, 0.24);
+    }
+
+    .live-meter-card[data-state="elevated"] {
+        --meter-accent: #e98d5e;
+        --meter-accent-soft: #f6c18f;
+        --meter-glow: rgba(233, 141, 94, 0.26);
+    }
+
+    .live-meter-card[data-state="peak"] {
+        --meter-accent: #d45a58;
+        --meter-accent-soft: #f1a0a0;
+        --meter-glow: rgba(212, 90, 88, 0.28);
+    }
+
+    .live-meter-card::before {
+        content: "";
+        position: absolute;
+        top: -70px;
+        right: -40px;
+        width: 220px;
+        height: 220px;
+        border-radius: 50%;
+        background: radial-gradient(circle, var(--meter-glow), transparent 72%);
+        pointer-events: none;
+    }
+
+    .meter-toolbar {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .live-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(163, 126, 86, 0.14);
+        background: rgba(255, 255, 255, 0.52);
+        color: #5f4a32;
+        font-size: 0.9rem;
+        font-weight: 700;
+    }
+
+    .live-pill::before {
+        content: "";
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--meter-accent);
+        box-shadow: 0 0 0 6px color-mix(in srgb, var(--meter-accent) 18%, transparent);
+        animation: sync-pulse 1.8s ease-in-out infinite;
+    }
+
+    .live-meter-card.is-loading .live-pill::before {
+        animation-duration: 0.9s;
+    }
+
+    .meter-stage {
+        position: relative;
+        margin-top: 8px;
+    }
+
+    .meter-arc-wrap {
+        position: relative;
+        width: min(100%, 360px);
+        height: 220px;
+        margin: 0 auto;
+        overflow: hidden;
+    }
+
+    .meter-dial {
+        position: absolute;
+        inset: 6px 0 auto;
+        width: 320px;
+        height: 320px;
+        margin: 0 auto;
+        left: 50%;
+        transform: translateX(-50%);
+    }
+
+    .meter-scale,
+    .meter-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+    }
+
+    .meter-scale {
+        background:
+            conic-gradient(
+                from 180deg,
+                #53c494 0deg 44deg,
+                #9fd57d 44deg 78deg,
+                #f0c56a 78deg 122deg,
+                #ef955f 122deg 154deg,
+                #d65d59 154deg 180deg,
+                transparent 180deg 360deg
+            );
+        -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 30px), #000 calc(100% - 28px));
+        mask: radial-gradient(farthest-side, transparent calc(100% - 30px), #000 calc(100% - 28px));
+        filter: drop-shadow(0 24px 40px rgba(112, 80, 43, 0.18));
+    }
+
+    .meter-ring {
+        inset: 28px;
+        background:
+            radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.82), rgba(245, 233, 214, 0.72) 58%, rgba(228, 205, 175, 0.82) 100%);
+        border: 1px solid rgba(160, 117, 73, 0.12);
+        box-shadow:
+            inset 0 20px 34px rgba(255, 255, 255, 0.56),
+            inset 0 -14px 28px rgba(199, 161, 121, 0.16);
+    }
+
+    .meter-ring::before {
+        content: "";
+        position: absolute;
+        inset: 24px;
+        border-radius: 50%;
+        border: 1px solid rgba(148, 109, 71, 0.1);
+        opacity: 0.8;
+    }
+
+    .meter-reflection {
+        position: absolute;
+        top: 36px;
+        left: 58px;
+        width: 110px;
+        height: 46px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.48), transparent);
+        transform: rotate(-16deg);
+        filter: blur(1px);
+        opacity: 0.9;
+    }
+
+    .meter-tick {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 4px;
+        height: 18px;
+        border-radius: 999px;
+        background: rgba(104, 77, 49, 0.28);
+        transform:
+            translate(-50%, -50%)
+            rotate(var(--tick-angle))
+            translateY(-126px);
+    }
+
+    .meter-needle-wrap {
+        position: absolute;
+        inset: 0;
+        transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.2, 1);
+        transform: rotate(calc(-90deg + (var(--meter-progress) * 1.8deg)));
+    }
+
+    .meter-needle {
+        position: absolute;
+        left: 50%;
+        bottom: 50%;
+        width: 10px;
+        height: 126px;
+        border-radius: 999px 999px 18px 18px;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.98), color-mix(in srgb, var(--meter-accent-soft) 74%, white) 26%, var(--meter-accent) 72%, #7a3027 100%);
+        transform: translateX(-50%);
+        box-shadow:
+            0 16px 28px color-mix(in srgb, var(--meter-accent) 28%, transparent),
+            inset 0 0 0 1px rgba(255, 255, 255, 0.42);
+    }
+
+    .meter-needle::after {
+        content: "";
+        position: absolute;
+        top: -10px;
+        left: 50%;
+        width: 18px;
+        height: 28px;
+        border-radius: 14px 14px 4px 4px;
+        background: linear-gradient(180deg, #fff6e7, color-mix(in srgb, var(--meter-accent) 72%, white));
+        transform: translateX(-50%);
+    }
+
+    .meter-core {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        background:
+            radial-gradient(circle at 35% 35%, #fff6ea, color-mix(in srgb, var(--meter-accent-soft) 48%, white) 35%, var(--meter-accent) 72%, #653027 100%);
+        box-shadow:
+            0 18px 30px color-mix(in srgb, var(--meter-accent) 24%, transparent),
+            inset 0 0 0 4px rgba(255, 255, 255, 0.3);
+        z-index: 3;
+    }
+
+    .meter-label-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin: -8px auto 0;
+        width: min(100%, 360px);
+        color: #7f6b53;
+        font-size: 0.84rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+    }
+
+    .meter-readout {
+        position: relative;
+        margin-top: 4px;
+        text-align: center;
+        z-index: 1;
+    }
+
+    .meter-readout p {
+        margin-top: 8px;
+    }
+
+    .meter-badges {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    .meter-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 40px;
+        padding: 0 14px;
+        border-radius: 999px;
+        border: 1px solid color-mix(in srgb, var(--meter-accent) 24%, rgba(163, 126, 86, 0.18));
+        background: color-mix(in srgb, var(--meter-accent-soft) 20%, rgba(255, 255, 255, 0.84));
+        color: #5f4228;
+        font-size: 0.92rem;
+        font-weight: 700;
+    }
+
+    .meter-badge.subtle {
+        background: rgba(255, 255, 255, 0.58);
+        border-color: rgba(163, 126, 86, 0.14);
+    }
+
+    .meter-scale-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        margin-top: 18px;
+        color: #8c7459;
+        font-size: 0.88rem;
+        font-weight: 700;
+    }
+
+    .meter-progress-track {
+        height: 12px;
+        margin-top: 10px;
+        border-radius: 999px;
+        background: rgba(125, 94, 60, 0.12);
+        overflow: hidden;
+    }
+
+    .meter-progress-fill {
+        width: calc(var(--meter-progress) * 1%);
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, color-mix(in srgb, var(--meter-accent) 78%, white), var(--meter-accent));
+        box-shadow: 0 14px 24px color-mix(in srgb, var(--meter-accent) 28%, transparent);
+        transition: width 0.7s cubic-bezier(0.2, 0.9, 0.2, 1), background 0.4s ease;
+    }
+
+    .meter-note {
+        margin-top: 14px;
+        text-align: center;
+        color: #785f45;
+    }
+
+    .meter-submit-note {
+        margin-top: 12px;
+        text-align: center;
+        font-size: 0.92rem;
+    }
+
+    .field input[data-live-invalid="true"],
+    .field select[data-live-invalid="true"] {
+        border-color: rgba(217, 90, 90, 0.65);
+        box-shadow: 0 0 0 4px rgba(217, 90, 90, 0.12);
+    }
+
+    @keyframes sync-pulse {
+        0%, 100% {
+            transform: scale(1);
+            opacity: 1;
+        }
+        50% {
+            transform: scale(0.82);
+            opacity: 0.72;
+        }
+    }
+
+    @media (max-width: 760px) {
+        .meter-arc-wrap {
+            width: min(100%, 320px);
+            height: 196px;
+        }
+
+        .meter-dial {
+            width: 286px;
+            height: 286px;
+        }
+
+        .meter-tick {
+            transform:
+                translate(-50%, -50%)
+                rotate(var(--tick-angle))
+                translateY(-112px);
+        }
+
+        .meter-needle {
+            height: 112px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="page-card predict-layout">
+    <article class="glass-card">
+        <span class="eyebrow">Bill Estimation Workspace</span>
+        <h1 style="font-size: clamp(2rem, 4vw, 3.2rem); margin-top: 14px;">Electric Bill Estimation</h1>
+        <p style="margin-top: 12px;">
+            Enter the property and usage details below. The website now updates a live electricity bill predictor meter while the user types, then still allows a full submit for the standard prediction flow.
+        </p>
+
+        {% if errors %}
+        <div class="alert">
+            <strong>Please review the following:</strong>
+            <ul>
+                {% for error in errors %}
+                <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+
+        <form action="{{ url_for('predict') }}" method="post" novalidate id="prediction-form" data-live-endpoint="{{ url_for('live_predict') }}">
+            <div class="form-grid">
+                {% for field in numeric_fields %}
+                <div class="field">
+                    <label for="{{ field.name }}">{{ field.label }}</label>
+                    <span class="hint">{{ field.unit }}</span>
+                    <input
+                        type="number"
+                        id="{{ field.name }}"
+                        name="{{ field.name }}"
+                        min="{{ field.min }}"
+                        max="{{ field.max }}"
+                        step="{{ field.step }}"
+                        value="{{ form_data[field.name] }}"
+                        placeholder="{{ field.placeholder }}"
+                        required
+                    >
+                </div>
+                {% endfor %}
+
+                <div class="field">
+                    <label for="structure_type">Structure Type</label>
+                    <span class="hint">Property classification used in the trained feature set</span>
+                    <select id="structure_type" name="structure_type" required>
+                        {% for option in structure_options %}
+                        <option value="{{ option }}" {% if form_data.structure_type == option %}selected{% endif %}>{{ option }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="submit-wrap">
+                <button class="btn btn-primary" type="submit">Generate Prediction</button>
+            </div>
+        </form>
+    </article>
+
+    <aside class="info-stack">
+        <article class="glass-card live-meter-card" id="live-meter-card" data-state="{{ meter_state.band_key }}">
+            <div class="meter-toolbar">
+                <span class="eyebrow">Live Predictor Meter</span>
+                <span class="live-pill" id="live-meter-status">Live Sync</span>
+            </div>
+
+            <div class="meter-stage">
+                <div class="meter-arc-wrap">
+                    <div class="meter-dial" aria-hidden="true">
+                        <div class="meter-scale"></div>
+                        <div class="meter-ring"></div>
+                        <div class="meter-reflection"></div>
+                        <span class="meter-tick" style="--tick-angle: -90deg;"></span>
+                        <span class="meter-tick" style="--tick-angle: -60deg;"></span>
+                        <span class="meter-tick" style="--tick-angle: -30deg;"></span>
+                        <span class="meter-tick" style="--tick-angle: 0deg;"></span>
+                        <span class="meter-tick" style="--tick-angle: 30deg;"></span>
+                        <span class="meter-tick" style="--tick-angle: 60deg;"></span>
+                        <span class="meter-tick" style="--tick-angle: 90deg;"></span>
+                        <div class="meter-needle-wrap">
+                            <div class="meter-needle"></div>
+                        </div>
+                        <div class="meter-core"></div>
+                    </div>
+                </div>
+                <div class="meter-label-row">
+                    <span>Low</span>
+                    <span>Balanced</span>
+                    <span>Peak</span>
+                </div>
+            </div>
+
+            <div class="meter-readout">
+                <p>Predicted electricity cost</p>
+                <div class="result-value" id="live-prediction-display">{{ meter_state.prediction_display }}</div>
+                <div class="meter-badges">
+                    <span class="meter-badge" id="live-band-label">{{ meter_state.band_label }}</span>
+                    <span class="meter-badge subtle" id="live-ratio-label">{{ meter_state.prediction_ratio_display }} ratio</span>
+                </div>
+                <p id="live-interpretation">{{ meter_state.interpretation }}</p>
+            </div>
+
+            <div class="meter-scale-row">
+                <span id="live-scale-min">{{ meter_state.scale_min_display }}</span>
+                <span>Dataset-calibrated meter</span>
+                <span id="live-scale-max">{{ meter_state.scale_max_display }}</span>
+            </div>
+            <div class="meter-progress-track" aria-hidden="true">
+                <div class="meter-progress-fill"></div>
+            </div>
+            <p class="meter-note" id="live-status-note">{{ meter_state.status_note }}</p>
+            <p class="meter-submit-note">
+                {% if prediction_value %}
+                The current submitted result is shown above, and the meter will continue reacting live as the user adjusts the form.
+                {% else %}
+                This meter updates automatically while the user types, then the main button still performs the normal prediction submit.
+                {% endif %}
+            </p>
+        </article>
+
+        <article class="glass-card">
+            <span class="eyebrow">How It Works</span>
+            <div class="mini-stat" style="margin-top: 16px;">
+                <span>Model</span>
+                <strong>{{ model_name }}</strong>
+            </div>
+            <div class="mini-stat">
+                <span>Feature Inputs</span>
+                <strong>{{ input_feature_count }}</strong>
+            </div>
+            <div class="mini-stat">
+                <span>Live Range</span>
+                <strong>Rs 500 -> Rs 6,500</strong>
+            </div>
+        </article>
+
+        <article class="glass-card">
+            <span class="eyebrow">Input Guidance</span>
+            <p style="margin-top: 14px;">
+                Use realistic operating values for the best live-meter behavior. The gauge ratio is calibrated against the notebook electricity-cost range, so low, balanced, and peak readings feel more meaningful to your users.
+            </p>
+            <div class="chip-row">
+                <span class="chip">Live prediction API</span>
+                <span class="chip">Realistic gauge</span>
+                <span class="chip">Instant ratio updates</span>
+            </div>
+        </article>
+    </aside>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    (() => {
+        const form = document.getElementById("prediction-form");
+        const meterCard = document.getElementById("live-meter-card");
+
+        if (!form || !meterCard) {
+            return;
+        }
+
+        const statusEl = document.getElementById("live-meter-status");
+        const predictionEl = document.getElementById("live-prediction-display");
+        const bandEl = document.getElementById("live-band-label");
+        const ratioEl = document.getElementById("live-ratio-label");
+        const interpretationEl = document.getElementById("live-interpretation");
+        const noteEl = document.getElementById("live-status-note");
+        const scaleMinEl = document.getElementById("live-scale-min");
+        const scaleMaxEl = document.getElementById("live-scale-max");
+        const fields = Array.from(form.querySelectorAll("input, select"));
+        const liveEndpoint = form.dataset.liveEndpoint;
+
+        let debounceTimer = null;
+        let inflightController = null;
+
+        function markFieldValidity() {
+            fields.forEach((field) => {
+                field.dataset.liveInvalid = field.checkValidity() ? "false" : "true";
+            });
+        }
+
+        function firstInvalidMessage() {
+            for (const field of fields) {
+                if (!field.checkValidity()) {
+                    if (field.validity.valueMissing) {
+                        return "Fill in every field to refresh the live meter.";
+                    }
+                    return "Use values inside the allowed range to refresh the live meter.";
+                }
+            }
+            return "";
+        }
+
+        function setLoading(message) {
+            meterCard.classList.add("is-loading");
+            statusEl.textContent = message;
+        }
+
+        function applyState(payload) {
+            const ratio = Number(payload.prediction_ratio || 0);
+            meterCard.style.setProperty("--meter-progress", ratio.toFixed(1));
+            meterCard.dataset.state = payload.band_key || "idle";
+            meterCard.classList.remove("is-loading");
+            statusEl.textContent = "Live Sync";
+            predictionEl.textContent = payload.prediction_display || "Rs --";
+            bandEl.textContent = payload.band_label || "Waiting for valid inputs";
+            ratioEl.textContent = `${payload.prediction_ratio_display || "--%"} ratio`;
+            interpretationEl.textContent = payload.interpretation || "Complete the form with valid values to unlock the live electricity bill predictor meter.";
+            noteEl.textContent = payload.status_note || "The gauge updates automatically as soon as every field has a valid value.";
+            scaleMinEl.textContent = payload.scale_min_display || "Rs 500.00";
+            scaleMaxEl.textContent = payload.scale_max_display || "Rs 6,500.00";
+        }
+
+        async function fetchLivePrediction() {
+            markFieldValidity();
+            const invalidMessage = firstInvalidMessage();
+
+            if (invalidMessage) {
+                setLoading("Waiting for valid inputs");
+                noteEl.textContent = invalidMessage;
+                meterCard.dataset.state = "idle";
+                return;
+            }
+
+            if (inflightController) {
+                inflightController.abort();
+            }
+
+            inflightController = new AbortController();
+            setLoading("Updating meter");
+
+            try {
+                const payload = Object.fromEntries(new FormData(form).entries());
+                const response = await fetch(liveEndpoint, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify(payload),
+                    signal: inflightController.signal,
+                });
+
+                const data = await response.json();
+
+                if (!response.ok || !data.ok) {
+                    setLoading("Waiting for valid inputs");
+                    noteEl.textContent = (data.errors && data.errors[0]) || "Live prediction is waiting for a complete valid form.";
+                    meterCard.dataset.state = "idle";
+                    return;
+                }
+
+                applyState(data);
+            } catch (error) {
+                if (error.name === "AbortError") {
+                    return;
+                }
+
+                meterCard.classList.remove("is-loading");
+                statusEl.textContent = "Live meter offline";
+                noteEl.textContent = "The live predictor could not refresh just now, but the regular submit button still works.";
+            }
+        }
+
+        function schedulePrediction() {
+            clearTimeout(debounceTimer);
+            debounceTimer = window.setTimeout(fetchLivePrediction, 260);
+        }
+
+        fields.forEach((field) => {
+            const eventName = field.tagName === "SELECT" ? "change" : "input";
+            field.addEventListener(eventName, schedulePrediction);
+            field.addEventListener("blur", markFieldValidity);
+        });
+
+        markFieldValidity();
+    })();
+</script>
+{% endblock %}

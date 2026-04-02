@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block title %}About Us | Electric Bill Estimation System{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .about-intro-grid {
+        margin-top: 28px;
+        grid-template-columns: 0.9fr 1.1fr;
+        align-items: stretch;
+    }
+
+    .about-signature {
+        position: relative;
+        overflow: hidden;
+    }
+
+    .about-signature::before {
+        content: "";
+        position: absolute;
+        inset: auto -20px -30px auto;
+        width: 180px;
+        height: 180px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(240, 166, 76, 0.2), transparent 68%);
+        pointer-events: none;
+    }
+
+    .about-kicker {
+        color: var(--heading-accent);
+        font-size: 0.9rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+    }
+
+    .about-calligraphy {
+        margin-top: 14px;
+        font-family: 'Cormorant Garamond', serif;
+        font-size: clamp(2.7rem, 5.2vw, 4.7rem);
+        line-height: 0.96;
+        color: var(--text);
+        letter-spacing: -0.03em;
+    }
+
+    .about-calligraphy span {
+        color: transparent;
+        background: linear-gradient(90deg, #c96d46, #f0a64c, #f6c987);
+        -webkit-background-clip: text;
+        background-clip: text;
+    }
+
+    .about-signature p {
+        margin-top: 14px;
+        font-size: 1.04rem;
+    }
+
+    .about-facts {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 22px;
+    }
+
+    .about-fact {
+        padding: 14px 16px;
+        border-radius: 18px;
+        border: 1px solid rgba(163, 126, 86, 0.14);
+        background: var(--surface-4);
+    }
+
+    .about-fact strong {
+        display: block;
+        margin-top: 8px;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 1.2rem;
+        color: var(--text);
+    }
+
+    .about-fact span {
+        color: var(--heading-accent);
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+    }
+
+    @media (max-width: 980px) {
+        .about-intro-grid,
+        .about-facts {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="page-card">
+    <span class="eyebrow">About The Project</span>
+    <h1 style="font-size: clamp(2.2rem, 5vw, 3.6rem); margin-top: 14px;">Electric Bill Estimation System</h1>
+
+    <div class="about-grid about-intro-grid">
+        <article class="glass-card">
+            <div class="feature-icon">EB</div>
+            <h3>Electric Bill Estimator</h3>
+            <p>This website turns your trained notebook workflow into a cleaner prediction product with visual explanation, live feedback, and a stronger presentation layer.</p>
+            <div class="chip-row">
+                <span class="chip">Machine learning predictor</span>
+                <span class="chip">Live meter</span>
+                <span class="chip">Visualization gallery</span>
+            </div>
+        </article>
+
+        <article class="glass-card about-signature">
+            <span class="about-kicker">Electricity Bill Estimator</span>
+            <h2 class="about-calligraphy">Electricity Bill Estimation <span>Based On Appliance Consumption</span></h2>
+            <p>
+                This project combines prediction inputs, model logic, and polished interface design so users can estimate electricity cost in a way that feels more modern, visual, and understandable.
+                The larger headline treatment gives the product identity a stronger presence on the About page.
+            </p>
+            <div class="about-facts">
+                <div class="about-fact">
+                    <span>Focus</span>
+                    <strong>Prediction</strong>
+                </div>
+                <div class="about-fact">
+                    <span>Experience</span>
+                    <strong>Explainable</strong>
+                </div>
+                <div class="about-fact">
+                    <span>Style</span>
+                    <strong>Responsive</strong>
+                </div>
+            </div>
+        </article>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <div>
+            <span class="eyebrow">Technology Stack</span>
+            <h2>What powers the app</h2>
+        </div>
+        <p>Simple tools, clean structure, and a strong visual presentation.</p>
+    </div>
+
+    <div class="card-grid">
+        <article class="glass-card">
+            <div class="feature-icon">WEB</div>
+            <h3>Flask</h3>
+            <p>Handles routes, form submission, Jinja rendering, and production-style app structure in a lightweight package.</p>
+        </article>
+        <article class="glass-card">
+            <div class="feature-icon">ML</div>
+            <h3>Machine Learning</h3>
+            <p>Uses the serialized model and scaler artifacts to transform user inputs into a live electricity cost prediction.</p>
+        </article>
+        <article class="glass-card">
+            <div class="feature-icon">UI</div>
+            <h3>HTML/CSS</h3>
+            <p>Creates an immersive interface with gradient atmospheres, glassmorphism cards, hover motion, and mobile-ready layouts.</p>
+        </article>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <div>
+            <span class="eyebrow">Product Perspective</span>
+            <h2>Why this structure works</h2>
+        </div>
+        <p>It keeps the code approachable while still feeling like a real SaaS dashboard experience.</p>
+    </div>
+
+    <div class="story-grid">
+        <article class="glass-card">
+            <h3>Reusable Frontend</h3>
+            <p>A shared base template provides consistent navigation, styling, spacing, and active-page highlighting across every screen.</p>
+        </article>
+        <article class="glass-card">
+            <h3>Beginner-Friendly Backend</h3>
+            <p>The Flask file stays readable by separating validation, feature engineering, and prediction into dedicated helper functions.</p>
+        </article>
+    </div>
+</section>
+
+<section class="section">
+    <div class="section-header">
+        <div>
+            <span class="eyebrow">Project Roles</span>
+            <h2>Team members and role-based work</h2>
+        </div>
+        <p>The project is built through shared contributions across data preparation, model development, visualization, and Flask frontend work.</p>
+    </div>
+
+    <div class="team-grid">
+        <article class="member-card">
+            <h3>Dev Modi (3041)</h3>
+            <span class="member-role">Data and Model Setup</span>
+            <div class="member-list">
+                <p>Data preprocessing</p>
+                <p>Feature selection</p>
+                <p>Model selection</p>
+            </div>
+        </article>
+
+        <article class="member-card">
+            <h3>Het Trivedi (3088)</h3>
+            <span class="member-role">Training and Improvement</span>
+            <div class="member-list">
+                <p>Model training</p>
+                <p>Model evaluation</p>
+                <p>Model tuning</p>
+            </div>
+        </article>
+
+        <article class="member-card">
+            <h3>Ashish Mehbubani (3035)</h3>
+            <span class="member-role">Presentation and App UI</span>
+            <div class="member-list">
+                <p>Data visualization</p>
+                <p>Frontend Flask work</p>
+            </div>
+        </article>
+    </div>
+</section>
+{% endblock %}

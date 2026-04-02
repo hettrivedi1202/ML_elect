@@ -1,0 +1,454 @@
+{% extends "base.html" %}
+
+{% block title %}View Graphs | Electric Bill Estimation System{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .graph-hero {
+        display: grid;
+        grid-template-columns: 1.08fr 0.92fr;
+        gap: 24px;
+        align-items: stretch;
+    }
+
+    .graph-hero-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        justify-content: center;
+    }
+
+    .graph-hero-copy h1 {
+        font-size: clamp(2.4rem, 5vw, 4.4rem);
+        line-height: 0.98;
+    }
+
+    .graph-hero-copy h1 span {
+        color: transparent;
+        background: linear-gradient(90deg, #c96d46, #f0a64c, #f6c987);
+        -webkit-background-clip: text;
+        background-clip: text;
+    }
+
+    .graph-summary {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 6px;
+    }
+
+    .graph-summary .glass-card {
+        min-height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .graph-summary .glass-card:first-child strong {
+        margin-top: 14px;
+        font-size: 2.8rem;
+        line-height: 0.95;
+    }
+
+    .graph-summary p {
+        font-size: 1rem;
+    }
+
+    .graph-summary strong {
+        display: block;
+        margin-top: 14px;
+        font-size: 1.9rem;
+        font-family: 'Space Grotesk', sans-serif;
+        color: var(--text);
+    }
+
+    .graph-showcase {
+        position: relative;
+        overflow: hidden;
+        min-height: auto;
+        padding: 28px;
+        border-radius: var(--radius-xl);
+        display: grid;
+        gap: 18px;
+        align-content: start;
+    }
+
+    .graph-showcase::before,
+    .graph-showcase::after {
+        content: "";
+        position: absolute;
+        inset: auto;
+        border-radius: 999px;
+        pointer-events: none;
+    }
+
+    .graph-showcase::before {
+        top: -60px;
+        right: -40px;
+        width: 180px;
+        height: 180px;
+        background: radial-gradient(circle, rgba(240, 166, 76, 0.36), transparent 70%);
+    }
+
+    .graph-showcase::after {
+        bottom: -80px;
+        left: -30px;
+        width: 220px;
+        height: 220px;
+        background: radial-gradient(circle, rgba(201, 109, 70, 0.22), transparent 70%);
+    }
+
+    .graph-pulse {
+        position: relative;
+        min-height: 0;
+        border-radius: 26px;
+        overflow: hidden;
+        background:
+            radial-gradient(circle at 22% 18%, rgba(255, 221, 166, 0.8), transparent 28%),
+            radial-gradient(circle at 78% 28%, rgba(237, 157, 97, 0.5), transparent 30%),
+            linear-gradient(145deg, rgba(255, 251, 244, 0.94), rgba(245, 232, 211, 0.8));
+        border: 1px solid rgba(159, 114, 70, 0.14);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        aspect-ratio: 16 / 10;
+    }
+
+    .graph-pulse img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center center;
+        transform: scale(1.01);
+        transition: transform 0.45s ease, filter 0.45s ease;
+    }
+
+    .graph-showcase:hover .graph-pulse img {
+        transform: scale(1.06);
+        filter: saturate(1.06);
+    }
+
+    .graph-pulse::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.06), transparent 30%),
+            radial-gradient(circle at center, rgba(255, 249, 241, 0.16), transparent 48%);
+        pointer-events: none;
+    }
+
+    html[data-theme="dark"] .graph-pulse {
+        background:
+            radial-gradient(circle at 22% 18%, rgba(82, 122, 188, 0.34), transparent 28%),
+            radial-gradient(circle at 78% 28%, rgba(43, 86, 154, 0.28), transparent 30%),
+            linear-gradient(145deg, rgba(17, 24, 36, 0.94), rgba(25, 35, 51, 0.84));
+    }
+
+    .graph-showcase .visual-overlay {
+        position: relative;
+        inset: auto;
+        margin: 0;
+    }
+
+    .graph-detail-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+
+    .graph-detail-card {
+        border: 1px solid rgba(163, 126, 86, 0.14);
+        border-radius: 20px;
+        background: var(--surface-4);
+        padding: 18px;
+    }
+
+    .graph-detail-card strong {
+        display: block;
+        margin-top: 10px;
+        color: var(--text);
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 1.2rem;
+    }
+
+    .graph-detail-card p {
+        margin-top: 8px;
+        font-size: 0.96rem;
+    }
+
+    .graph-detail-card.image-card {
+        padding: 0;
+        overflow: hidden;
+        min-height: 170px;
+        position: relative;
+    }
+
+    .graph-detail-card.image-card img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.45s ease, filter 0.45s ease;
+    }
+
+    .graph-detail-card.image-card:hover img {
+        transform: scale(1.04);
+        filter: saturate(1.06);
+    }
+
+    .graph-detail-overlay {
+        position: absolute;
+        inset: auto 14px 14px 14px;
+        padding: 14px;
+        border-radius: 16px;
+        background: color-mix(in srgb, var(--panel) 90%, transparent);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+
+    .graph-detail-overlay p {
+        margin-top: 6px;
+        font-size: 0.9rem;
+    }
+
+    .gallery-section {
+        margin-top: 32px;
+    }
+
+    .graph-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+    }
+
+    .graph-card {
+        position: relative;
+        overflow: hidden;
+        display: grid;
+        gap: 18px;
+        padding: 22px;
+    }
+
+    .graph-card::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+            linear-gradient(135deg, rgba(255, 255, 255, 0.14), transparent 40%),
+            radial-gradient(circle at top right, rgba(255, 212, 138, 0.22), transparent 34%);
+        pointer-events: none;
+    }
+
+    .graph-card-header,
+    .graph-card-copy {
+        position: relative;
+        z-index: 1;
+    }
+
+    .graph-card-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        align-items: start;
+    }
+
+    .graph-card-header h3 {
+        margin-top: 12px;
+        font-size: 1.45rem;
+        line-height: 1.1;
+    }
+
+    .graph-number {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 56px;
+        height: 56px;
+        padding: 0 16px;
+        border-radius: 18px;
+        background: linear-gradient(135deg, rgba(255, 212, 138, 0.9), rgba(240, 143, 90, 0.38));
+        box-shadow: 0 18px 30px rgba(224, 132, 66, 0.18);
+        color: #4a3017;
+        font-family: 'Space Grotesk', sans-serif;
+        font-weight: 700;
+    }
+
+    .graph-card-copy p {
+        margin-top: 10px;
+    }
+
+    .graph-chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+    }
+
+    .graph-chip {
+        padding: 8px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(163, 126, 86, 0.14);
+        background: rgba(255, 255, 255, 0.46);
+        color: #6f563b;
+        font-size: 0.88rem;
+    }
+
+    .graph-frame {
+        position: relative;
+        z-index: 1;
+        overflow: hidden;
+        border-radius: 22px;
+        border: 1px solid rgba(159, 114, 70, 0.12);
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(245, 232, 211, 0.9));
+        box-shadow: 0 26px 55px rgba(102, 68, 34, 0.12);
+    }
+
+    .graph-frame::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background:
+            linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 18%),
+            linear-gradient(90deg, rgba(255, 255, 255, 0.18), transparent 28%, transparent 72%, rgba(255, 255, 255, 0.18));
+        pointer-events: none;
+    }
+
+    .graph-frame img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        transition: transform 0.45s ease, filter 0.45s ease;
+    }
+
+    .graph-card:hover .graph-frame img {
+        transform: scale(1.02);
+        filter: saturate(1.04);
+    }
+
+    .graph-card:nth-child(4n + 2) .graph-number,
+    .graph-card:nth-child(4n + 3) .graph-number {
+        background: linear-gradient(135deg, rgba(246, 201, 135, 0.9), rgba(201, 109, 70, 0.36));
+    }
+
+    .graph-card:nth-child(4n + 4) .graph-number {
+        background: linear-gradient(135deg, rgba(255, 233, 192, 0.96), rgba(225, 140, 96, 0.4));
+    }
+
+    html[data-theme="dark"] .graph-frame {
+        background: linear-gradient(180deg, rgba(19, 27, 39, 0.96), rgba(24, 35, 51, 0.9));
+    }
+
+    html[data-theme="dark"] .graph-chip {
+        color: #d4dff0;
+    }
+
+    html[data-theme="dark"] .graph-detail-card {
+        border-color: rgba(145, 173, 224, 0.12);
+    }
+
+    @media (max-width: 1100px) {
+        .graph-grid,
+        .graph-hero,
+        .graph-summary {
+            grid-template-columns: 1fr;
+        }
+
+        .graph-detail-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="page-card graph-hero">
+    <div class="graph-hero-copy">
+        <span class="eyebrow">Notebook Visualization Gallery</span>
+        <h1>View The <span>Original Graph Story</span></h1>
+        <p>
+            This page collects every original chart saved inside <strong>{{ notebook_source }}</strong> and presents them in a cleaner, more engaging experience for your users.
+            The visuals stay true to the notebook output while the page adds context, structure, and a polished dashboard feel.
+        </p>
+
+        <div class="graph-summary">
+            <article class="glass-card">
+                <span class="eyebrow">Total Charts</span>
+                <strong>{{ graph_count }}</strong>
+                <p>Every rendered notebook graph is included here so visitors can review the full analysis path behind the project.</p>
+            </article>
+            <article class="glass-card">
+                <span class="eyebrow">Visual Source</span>
+                <strong>Original</strong>
+                <p>The chart images were extracted from your notebook output, so the page preserves the same visuals used in your ML workflow.</p>
+            </article>
+            <article class="glass-card">
+                <span class="eyebrow">User Value</span>
+                <strong>Clear Insights</strong>
+                <p>Each graph now sits inside a cleaner explanation box so visitors can understand the analysis faster without opening the notebook first.</p>
+            </article>
+        </div>
+    </div>
+
+    <aside class="page-card graph-showcase">
+        <div class="graph-pulse">
+            <img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=80" alt="Realistic business analysis workspace with charts and statistical reports">
+        </div>
+        <div class="visual-overlay">
+            <span class="eyebrow">View Graphs</span>
+            <h3 style="margin: 12px 0 8px;">A sharper way to present notebook analysis</h3>
+            <p>The hero visual now uses a realistic analytics image so the page immediately feels connected to statistical review, reporting, and market-style dashboard analysis.</p>
+        </div>
+        <div class="graph-detail-grid">
+            <article class="graph-detail-card">
+                <span class="eyebrow">Analysis Details</span>
+                <strong>Notebook to dashboard flow</strong>
+                <p>The graphs page now feels more complete by showing how your visual analysis supports feature study, comparison, and prediction storytelling.</p>
+            </article>
+            <article class="graph-detail-card image-card">
+                <img src="https://images.unsplash.com/photo-1543286386-713bdd548da4?auto=format&fit=crop&w=1200&q=80" alt="Statistical documents and chart review on a work desk">
+                <div class="graph-detail-overlay">
+                    <span class="eyebrow">Report View</span>
+                    <p>Market-style reporting visuals strengthen the presentation under the hero section.</p>
+                </div>
+            </article>
+        </div>
+    </aside>
+</section>
+
+<section class="gallery-section">
+    <div class="section-header">
+        <div>
+            <span class="eyebrow">Graph Collection</span>
+            <h2>All notebook graphs in one place</h2>
+        </div>
+        <p>Each card keeps the original plot and adds a short explanation so your audience can understand the data story faster.</p>
+    </div>
+
+    <div class="graph-grid">
+        {% for graph in graph_cards %}
+        <article class="glass-card graph-card">
+            <div class="graph-card-header">
+                <div>
+                    <span class="eyebrow">{{ graph.eyebrow }}</span>
+                    <h3>{{ graph.title }}</h3>
+                </div>
+                <span class="graph-number">{{ "%02d"|format(loop.index) }}</span>
+            </div>
+
+            <div class="graph-frame">
+                <img src="{{ url_for('static', filename=graph.image) }}" alt="{{ graph.title }}">
+            </div>
+
+            <div class="graph-card-copy">
+                <p>{{ graph.description }}</p>
+                <div class="graph-chip-row">
+                    <span class="graph-chip">Original notebook graph</span>
+                    <span class="graph-chip">{{ notebook_source }}</span>
+                    <span class="graph-chip">Machine learning analysis</span>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}
